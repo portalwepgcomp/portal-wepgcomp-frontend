@@ -49,6 +49,15 @@ export const edicaoApi = {
     return data;
   },
 
+  setEvaluationOpen: async (idEdicao: string, evaluationOpen: boolean) => {
+    const { data } = await instance.patch(
+      `${baseUrl}/evaluations-open/${idEdicao}`,
+      { evaluationOpen },
+    );
+
+    return data;
+  },
+
   updateEdicaoActivate: async (idEdicao: string) => {
     const { data } = await instance.patch(`${baseUrl}/active/${idEdicao}`);
 

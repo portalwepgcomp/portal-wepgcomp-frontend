@@ -14,6 +14,9 @@ import { useEdicao } from "@/hooks/useEdicao";
 import { useSweetAlert } from "@/hooks/useAlert";
 import { PremiacaoProvider, usePremiacao } from "@/hooks/usePremiacao";
 import { presentationApi } from "@/services/presentation";
+import { edicaoApi } from "@/services/edicao";
+import { useAuth } from "@/hooks/useAuth";
+import { getErrorMessage } from "@/utils/error";
 
 type Categoria = "banca" | "avaliadores" | "publico";
 
@@ -46,13 +49,63 @@ function PremiacaoConteudo({
   searchTerm: string;
   onChangeSearch: (pesquisa: string) => void;
 }) {
-  const { Edicao } = useEdicao();
+  const { Edicao, setEdicao } = useEdicao();
   const [isCalculating, setIsCalculating] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const resetRef = useRef<HTMLDivElement>(null);
   const { showAlert } = useSweetAlert();
   const { atualizarPremiacoes } = usePremiacao();
+  const { user } = useAuth();
+  const [isUpdatingEvaluationOpen, setIsUpdatingEvaluationOpen] =
+    useState(false);
+  const isAdmin = user?.level === "Admin";
+
+  const handleToggleEvaluationOpen = async () => {
+    const selectedEdition = Edicao;
+    if (
+      !isAdmin ||
+      !selectedEdition?.id ||
+      selectedEdition.evaluationOpen === undefined ||
+      isUpdatingEvaluationOpen
+    ) {
+      return;
+    }
+
+    const evaluationOpen = !selectedEdition.evaluationOpen;
+    setIsUpdatingEvaluationOpen(true);
+    try {
+      const updated = await edicaoApi.setEvaluationOpen(
+        selectedEdition.id,
+        evaluationOpen,
+      );
+      if (updated.id === selectedEdition.id) {
+        setEdicao((current) =>
+          current && current.id === updated.id
+            ? { ...current, evaluationOpen: updated.evaluationOpen }
+            : current,
+        );
+      }
+      showAlert({
+        icon: "success",
+        title: "Votações atualizadas",
+        text: evaluationOpen
+          ? "As votações foram reabertas."
+          : "As votações foram interrompidas.",
+      });
+    } catch (err: unknown) {
+      showAlert({
+        icon: "error",
+        title: "Erro ao atualizar votações",
+        text: getErrorMessage(
+          err,
+          "Não foi possível alterar o estado das votações.",
+        ),
+      });
+    } finally {
+      setIsUpdatingEvaluationOpen(false);
+    }
+  };
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -220,6 +273,25 @@ function PremiacaoConteudo({
           >
             {isCalculating ? "Recalculando..." : "Recalcular"}
           </Button>
+
+          {isAdmin && Edicao?.evaluationOpen !== undefined && (
+            <Button
+              size="lg"
+              variante={Edicao.evaluationOpen ? "danger" : "primary"}
+              type="button"
+              onClick={handleToggleEvaluationOpen}
+              disabled={
+                isUpdatingEvaluationOpen || isCalculating || isResetting
+              }
+              aria-pressed={Edicao.evaluationOpen}
+            >
+              {isUpdatingEvaluationOpen
+                ? "Atualizando..."
+                : Edicao.evaluationOpen
+                  ? "Interromper votações"
+                  : "Reabrir votações"}
+            </Button>
+          )}
 
           <div className="relative" ref={resetRef}>
             <Button
