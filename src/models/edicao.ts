@@ -37,4 +37,5 @@ export interface Edicao extends EdicaoParams {
   updatedAt: string;
   isActive: boolean;
   registrationOpen?: boolean;
+  evaluationOpen?: boolean;
 }
